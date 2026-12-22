@@ -4,11 +4,11 @@ plugins {
 }
 
 android {
-    namespace = "in.litmaspatra.instinctwidget"
+    namespace = "com.litmaspatra.instinctwidget"
     compileSdk = 34
 
     defaultConfig {
-        applicationId = "in.litmaspatra.instinctwidget"
+        applicationId = "com.litmaspatra.instinctwidget"
         minSdk = 26
         targetSdk = 34
         versionCode = 1
