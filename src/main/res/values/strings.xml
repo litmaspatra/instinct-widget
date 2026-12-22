@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Instinct Widget</string>
+    <string name="widget_description">Your lists and reminders, updated from the Instinct chat.</string>
+</resources>
