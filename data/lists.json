@@ -1,0 +1,30 @@
+{
+  "updated": "2026-12-22T09:30:00+05:30",
+  "lists": [
+    {
+      "id": "shopping",
+      "name": "Shopping",
+      "items": [
+        { "text": "Milk", "done": false },
+        { "text": "Eggs", "done": false },
+        { "text": "Bread", "done": false },
+        { "text": "Dish soap", "done": true },
+        { "text": "Notebook", "done": false }
+      ]
+    },
+    {
+      "id": "movies",
+      "name": "Movies",
+      "items": [
+        { "text": "Interstellar", "done": false },
+        { "text": "Andhadhun", "done": false },
+        { "text": "12th Fail", "done": true }
+      ]
+    }
+  ],
+  "reminders": [
+    { "text": "Pay the electricity bill", "when": "Wed 23 Dec, 7:00 pm" },
+    { "text": "Call home", "when": "Sat 26 Dec, 11:00 am" },
+    { "text": "Bike service", "when": "Mon 28 Dec, 10:00 am" }
+  ]
+}
