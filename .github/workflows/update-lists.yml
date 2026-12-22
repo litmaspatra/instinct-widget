@@ -1,0 +1,56 @@
+name: update-lists
+
+on:
+  issues:
+    types: [opened, edited]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  update:
+    if: github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'lists:')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Write data/lists.json from the issue body
+        env:
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+
+          body = os.environ.get("ISSUE_BODY") or ""
+          match = re.search(r"```(?:json)?\s*(.*?)```", body, re.S)
+          raw = match.group(1) if match else body
+          data = json.loads(raw)
+          data["updated"] = datetime.now(ZoneInfo("Asia/Kolkata")).isoformat(timespec="minutes")
+          with open("data/lists.json", "w") as handle:
+              json.dump(data, handle, indent=2, ensure_ascii=False)
+              handle.write("\n")
+          print("data/lists.json rewritten")
+          PY
+
+      - name: Commit and push
+        id: commit
+        run: |
+          git config user.name "instinct-widget-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add data/lists.json
+          if git diff --cached --quiet; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "Update lists.json from issue #${{ github.event.issue.number }}"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Close the issue
+        if: steps.commit.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue close ${{ github.event.issue.number }} --comment "Updated data/lists.json. The widget picks it up within 15 minutes."
