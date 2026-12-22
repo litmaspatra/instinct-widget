@@ -159,7 +159,9 @@ class MainActivity : Activity() {
         val paired = Store.isPaired(this)
         val code = Store.pairingCode(this)
 
-        if (!paired && !code.isNullOrBlank()) {
+        if (paired) {
+            pairBox.visibility = View.GONE
+        } else if (!code.isNullOrBlank()) {
             pairBox.visibility = View.VISIBLE
             pairCode.text = code
             val minutes = ((Store.pairingCodeExpiresAt(this) - System.currentTimeMillis()) / 60000L)
@@ -172,7 +174,10 @@ class MainActivity : Activity() {
             }
             pairCode.setOnClickListener { copyCode(code) }
         } else {
-            pairBox.visibility = View.GONE
+            pairBox.visibility = View.VISIBLE
+            pairCode.text = "\u2013 \u2013 \u2013"
+            pairHint.text = "No pairing code yet. Tap Refresh now to get one."
+            pairCode.setOnClickListener(null)
         }
 
         listContainer.removeAllViews()
