@@ -71,6 +71,15 @@ The payload is the same JSON shape the widget draws:
 The last good copy is cached on the phone, so the widget still shows content with no network,
 and an edit made with no network is kept and pushed when the network comes back.
 
+## Where the update path plugs in
+
+The widget, the list view and the edit screen work on a `Snapshot` and know nothing about the
+network. All of that lives behind one interface, `ListTransport` in
+`Transport.kt` (`register`, `read`, `push`), with `HttpTransport` as the only implementation
+today. A faster update path is a second implementation assigned to `Transports.current`: it can
+wake the app when the list changes, and everything above the seam stays as it is. The endpoint's
+contract does not change either.
+
 ## Builds
 
 GitHub Actions builds a debug APK on every push to `main` and attaches it to the `v0.2.0`

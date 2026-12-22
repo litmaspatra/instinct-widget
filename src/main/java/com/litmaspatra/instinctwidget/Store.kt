@@ -4,8 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import org.json.JSONArray
 import org.json.JSONObject
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.SecureRandom
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -81,11 +79,6 @@ data class Snapshot(
  */
 object Store {
 
-    const val BASE_URL = "https://instinct-widget.tankanapp.workers.dev"
-    private const val READ_URL = BASE_URL + "/read"
-    private const val REGISTER_URL = BASE_URL + "/register"
-    private const val PUSH_URL = BASE_URL + "/push"
-
     private const val PREFS = "instinct_widget"
     private const val KEY_JSON = "json"
     private const val KEY_INDEX = "list_index"
@@ -146,6 +139,9 @@ object Store {
         return fresh
     }
 
+    /** The device id and device secret, created on first use and kept in app-private storage. */
+    fun identity(context: Context): Pair<String, String> = deviceId(context) to deviceSecret(context)
+
     fun isPaired(context: Context): Boolean = prefs(context).getBoolean(KEY_PAIRED, false)
 
     fun pairingCode(context: Context): String? = prefs(context).getString(KEY_CODE, null)
@@ -162,24 +158,9 @@ object Store {
 
     /** Registers this phone (or refreshes its pairing code) and returns the code, or null. */
     fun register(context: Context): String? {
-        val body = JSONObject()
-            .put("deviceId", deviceId(context))
-            .put("secret", deviceSecret(context))
-            .toString()
-        val response = request("POST", REGISTER_URL, body) ?: return null
-        if (response.first != 200) return null
-        return try {
-            val json = JSONObject(response.second)
-            val code = json.optString("code")
-            if (code.isBlank()) {
-                null
-            } else {
-                saveRegistration(context, code, json.optInt("expiresIn", 900), json.optBoolean("paired", false))
-                code
-            }
-        } catch (e: Exception) {
-            null
-        }
+        val registration = Transports.current.register(context) ?: return null
+        saveRegistration(context, registration.code, registration.expiresIn, registration.paired)
+        return registration.code
     }
 
     fun ensureRegistration(context: Context): String? {
@@ -192,19 +173,11 @@ object Store {
     // ---- reading -----------------------------------------------------------
 
     fun refresh(context: Context): Boolean {
-        val url = READ_URL + "?device=" + deviceId(context) + "&key=" + deviceSecret(context) +
-            "&t=" + System.currentTimeMillis()
-        val response = request("GET", url, null) ?: return false
-        if (response.first != 200) return false
-        return try {
-            val server = parse(response.second)
-            val ops = pendingOps(context)
-            val merged = if (ops.isEmpty()) server else ops.fold(server) { acc, op -> applyOp(acc, op) }
-            saveSnapshot(context, merged)
-            true
-        } catch (e: Exception) {
-            false
-        }
+        val server = Transports.current.read(context) ?: return false
+        val ops = pendingOps(context)
+        val merged = if (ops.isEmpty()) server else ops.fold(server) { acc, op -> applyOp(acc, op) }
+        saveSnapshot(context, merged)
+        return true
     }
 
     // ---- editing -----------------------------------------------------------
@@ -235,40 +208,28 @@ object Store {
     }
 
     /**
-     * Pushes the local copy with the revision this phone last saw. A 409 means the other side
-     * wrote in between: replay the queued edits on top of its copy and try again.
+     * Pushes the local copy with the revision this phone last saw. A conflict means the other
+     * side wrote in between: replay the queued edits on top of its copy and try again.
      */
     fun push(context: Context): Boolean {
         var current = snapshot(context) ?: return false
         var attempt = 0
         while (attempt < 3) {
-            val body = JSONObject()
-                .put("deviceId", deviceId(context))
-                .put("secret", deviceSecret(context))
-                .put("baseRev", current.rev)
-                .put("data", current.payloadJson())
-                .toString()
-            val response = request("POST", PUSH_URL, body) ?: return false
-            if (response.first == 200) {
-                try {
-                    saveSnapshot(context, parse(response.second))
+            when (val result = Transports.current.push(context, current)) {
+                is PushResult.Ok -> {
+                    saveSnapshot(context, result.snapshot)
                     savePendingOps(context, emptyList())
-                } catch (e: Exception) {
-                    return false
+                    return true
                 }
-                return true
+                is PushResult.Conflict -> {
+                    var merged = result.snapshot
+                    for (op in pendingOps(context)) merged = applyOp(merged, op)
+                    saveSnapshot(context, merged)
+                    current = merged
+                    attempt++
+                }
+                PushResult.NotPaired, PushResult.Failed -> return false
             }
-            if (response.first != 409) return false
-            val merged = try {
-                var next = parse(response.second)
-                for (op in pendingOps(context)) next = applyOp(next, op)
-                next
-            } catch (e: Exception) {
-                return false
-            }
-            saveSnapshot(context, merged)
-            current = merged
-            attempt++
         }
         return false
     }
@@ -415,31 +376,4 @@ object Store {
         }
     }
 
-    // ---- http --------------------------------------------------------------
-
-    private fun request(method: String, url: String, body: String?): Pair<Int, String>? {
-        var connection: HttpURLConnection? = null
-        return try {
-            val conn = URL(url).openConnection() as HttpURLConnection
-            connection = conn
-            conn.requestMethod = method
-            conn.connectTimeout = 10000
-            conn.readTimeout = 10000
-            conn.setRequestProperty("Cache-Control", "no-cache")
-            conn.setRequestProperty("User-Agent", "instinct-widget")
-            if (body != null) {
-                conn.doOutput = true
-                conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-            }
-            val code = conn.responseCode
-            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
-            val text = stream?.bufferedReader()?.use { it.readText() } ?: ""
-            code to text
-        } catch (e: Exception) {
-            null
-        } finally {
-            connection?.disconnect()
-        }
-    }
 }

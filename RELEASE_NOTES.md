@@ -16,8 +16,12 @@ from a private endpoint instead of a public file in this repository.
 - Instinct keeps writing to the same list with its own key, and every write carries a revision,
   so an edit on the phone and a write from the chat cannot silently erase each other.
 - The footer time now shows in the phone's own timezone.
-- Still refreshes every 15 minutes, on boot, when the widget is added, when you tap refresh, and
-  when the app is opened. The last good copy stays on the phone, so it works offline.
+- An edit you make on the widget shows up straight away, and goes to the endpoint in the
+  background. What Instinct writes reaches the widget on the next refresh: every 15 minutes in
+  the background (Android may stretch that while the phone is idle), or immediately when you tap
+  the refresh arrow or open the app.
+- The last good copy stays on the phone, so it works offline, and an edit made offline is sent
+  when the network comes back.
 
 **Install**
 
