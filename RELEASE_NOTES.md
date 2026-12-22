@@ -1,19 +1,23 @@
-Your lists and reminders on the home screen, now fed from a private endpoint instead of a
-public file in this repository.
+Your lists and reminders on the home screen, now editable from the home screen itself and fed
+from a private endpoint instead of a public file in this repository.
 
 **What changed in 0.2.0**
 
-- The widget reads from a private endpoint, not from `data/lists.json`. The file and the
+- **Editable from the widget.** Tap **+** to add a task, tap the circle to strike one off and
+  tap it again to put it back, tap the text to rename or delete it. Tap a reminder to change it.
+- **It scrolls and resizes.** The tasks sit in a scrolling list inside the widget, so a long
+  list is no longer cut off at eight rows. Resize the widget by dragging its handle.
+- The widget reads and writes a private endpoint, not `data/lists.json`. The file and the
   issue-based updater that wrote it are gone.
 - This phone pairs itself: the app makes its own device id and device secret on first run,
-  shows a short code like `ABC-123`, and starts reading its own list once that code is claimed.
-  Nothing secret is built into the APK.
+  shows a short code like `ABC-123`, and starts working once that code is claimed. Nothing
+  secret is built into the APK.
 - The pairing code lasts 15 minutes and works once. Tap **Refresh now** in the app for a new one.
-- A write only reaches a phone that has been paired, and only with the master key, which lives
-  on the assistant's side and in the endpoint's secret store.
+- Instinct keeps writing to the same list with its own key, and every write carries a revision,
+  so an edit on the phone and a write from the chat cannot silently erase each other.
 - The footer time now shows in the phone's own timezone.
-- Still refreshes every 15 minutes, on boot, when the widget is added, when you tap refresh,
-  and when the app is opened. The last good copy stays on the phone, so it works offline.
+- Still refreshes every 15 minutes, on boot, when the widget is added, when you tap refresh, and
+  when the app is opened. The last good copy stays on the phone, so it works offline.
 
 **Install**
 

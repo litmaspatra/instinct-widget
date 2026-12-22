@@ -29,41 +29,38 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:paddingLeft="8dp"
-            android:paddingRight="4dp"
+            android:paddingRight="2dp"
             android:text=""
             android:textColor="#8D96A3"
             android:textSize="11sp" />
+
+        <TextView
+            android:id="@+id/widget_plus"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingLeft="14dp"
+            android:paddingRight="2dp"
+            android:text="+"
+            android:textColor="#8D96A3"
+            android:textSize="19sp" />
     </LinearLayout>
 
-    <LinearLayout
-        android:id="@+id/widget_rows"
+    <ListView
+        android:id="@+id/widget_list"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:orientation="vertical" />
-
-    <TextView
-        android:id="@+id/widget_section"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="2dp"
-        android:layout_marginTop="12dp"
-        android:letterSpacing="0.12"
-        android:text="REMINDERS"
-        android:textColor="#6E7783"
-        android:textSize="9sp" />
-
-    <LinearLayout
-        android:id="@+id/widget_reminders"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical" />
+        android:layout_height="0dp"
+        android:layout_marginTop="6dp"
+        android:layout_weight="1"
+        android:divider="@null"
+        android:dividerHeight="0dp"
+        android:scrollbars="none"
+        android:stackFromBottom="false" />
 
     <TextView
         android:id="@+id/widget_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text=""
+        android:text="Nothing here yet. Tap + to add one."
         android:textColor="#7C8794"
         android:textSize="12sp"
         android:visibility="gone" />
@@ -71,7 +68,7 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 

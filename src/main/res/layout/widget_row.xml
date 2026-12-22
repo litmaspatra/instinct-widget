@@ -4,17 +4,18 @@
     android:layout_height="wrap_content"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingBottom="2dp"
-    android:paddingTop="2dp">
+    android:paddingBottom="3dp"
+    android:paddingTop="3dp">
 
     <TextView
-        android:id="@+id/row_mark"
+        android:id="@+id/row_dot"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:paddingRight="6dp"
-        android:text=""
-        android:textColor="#6FBF8B"
-        android:textSize="11sp" />
+        android:paddingRight="10dp"
+        android:paddingLeft="2dp"
+        android:text="&#9675;"
+        android:textColor="#5D6672"
+        android:textSize="14sp" />
 
     <TextView
         android:id="@+id/row_text"
@@ -26,15 +27,5 @@
         android:text=""
         android:textColor="#E7E9EC"
         android:textSize="13sp" />
-
-    <TextView
-        android:id="@+id/row_when"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:maxLines="1"
-        android:paddingLeft="8dp"
-        android:text=""
-        android:textColor="#7C8794"
-        android:textSize="10sp" />
 
 </LinearLayout>
