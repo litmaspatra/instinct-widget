@@ -27,8 +27,8 @@
             android:label="Instinct Widget">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="in.litmaspatra.instinctwidget.REFRESH" />
-                <action android:name="in.litmaspatra.instinctwidget.NEXT" />
+                <action android:name="com.litmaspatra.instinctwidget.REFRESH" />
+                <action android:name="com.litmaspatra.instinctwidget.NEXT" />
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
             </intent-filter>
             <meta-data
