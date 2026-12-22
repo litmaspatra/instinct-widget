@@ -26,8 +26,9 @@ from a private endpoint instead of a public file in this repository.
 **Install**
 
 1. Download `instinct-widget-0.2.0-debug.apk` below.
-2. Open it. It installs straight over 0.1.0: both are signed with the standard Android debug
-   key, so there is nothing to uninstall and the saved copy on the phone is kept.
+2. Uninstall 0.1.0 first if you have it. Each build here is signed with a fresh debug key, so
+   Android will refuse to update over the old one. Nothing on the server is lost: pair again in
+   a moment. Later builds will behave the same way until the app gets a fixed signing key.
 3. Open **Instinct Widget** once and send the pairing code it shows to Instinct in the chat.
 4. Long-press an empty spot on the home screen, tap Widgets, find Instinct Widget, drag it on.
 
@@ -35,3 +36,5 @@ from a private endpoint instead of a public file in this repository.
 
 - Until the code is claimed the widget shows "Open the Instinct Widget app to pair this phone."
 - Built for Android 8.0 and newer (minSdk 26).
+- Uninstalling 0.1.0 loses only what was cached on the phone; the list itself lives on the
+  endpoint.
