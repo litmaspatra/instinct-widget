@@ -1,21 +1,29 @@
-A home-screen widget with your lists and reminders.
+Your lists and reminders on the home screen, now fed from a private endpoint instead of a
+public file in this repository.
 
-**What it does**
+**What changed in 0.2.0**
 
-- Shows one list at a time: title, then rows. Done items are struck through and dimmed.
-- Shows a reminders section underneath.
-- Tap the title (or the `1/2 ›` control) to switch lists. Tap the refresh arrow to fetch the latest copy.
-- Reads `data/lists.json` from this repository. No account, no server, nothing to sign in to.
-- Refreshes every 15 minutes in the background, on boot, and when you tap refresh. Keeps the last good copy on the phone, so it still shows content offline.
+- The widget reads from a private endpoint, not from `data/lists.json`. The file and the
+  issue-based updater that wrote it are gone.
+- This phone pairs itself: the app makes its own device id and device secret on first run,
+  shows a short code like `ABC-123`, and starts reading its own list once that code is claimed.
+  Nothing secret is built into the APK.
+- The pairing code lasts 15 minutes and works once. Tap **Refresh now** in the app for a new one.
+- A write only reaches a phone that has been paired, and only with the master key, which lives
+  on the assistant's side and in the endpoint's secret store.
+- The footer time now shows in the phone's own timezone.
+- Still refreshes every 15 minutes, on boot, when the widget is added, when you tap refresh,
+  and when the app is opened. The last good copy stays on the phone, so it works offline.
 
 **Install**
 
-1. Download `instinct-widget-0.1.0-debug.apk` below.
-2. Open it on the phone and allow installing from this source if Android asks.
-3. Long-press an empty spot on the home screen, tap Widgets, find Instinct Widget, drag it on.
+1. Download `instinct-widget-0.2.0-debug.apk` below.
+2. Open it. It installs straight over 0.1.0: both are signed with the standard Android debug
+   key, so there is nothing to uninstall and the saved copy on the phone is kept.
+3. Open **Instinct Widget** once and send the pairing code it shows to Instinct in the chat.
+4. Long-press an empty spot on the home screen, tap Widgets, find Instinct Widget, drag it on.
 
 **Good to know**
 
-- The APK is signed with the standard Android debug key, so a later version signed with a real release key will need this one uninstalled first.
-- Read-only for now: the widget shows what is in `data/lists.json`. To change it, tell Instinct in the chat and it commits a new file.
+- Until the code is claimed the widget shows "Open the Instinct Widget app to pair this phone."
 - Built for Android 8.0 and newer (minSdk 26).

@@ -42,7 +42,11 @@ object WidgetRender {
             views.setViewVisibility(R.id.widget_empty, View.VISIBLE)
             views.setTextViewText(
                 R.id.widget_empty,
-                "No lists yet. Tap the refresh arrow, or open the app once."
+                if (Store.isPaired(context)) {
+                    "No lists yet. Tap the refresh arrow, or open the app once."
+                } else {
+                    "Open the Instinct Widget app to pair this phone."
+                }
             )
             views.setTextViewText(R.id.widget_updated, "")
         } else {
@@ -80,7 +84,7 @@ object WidgetRender {
                     )
                 }
             }
-            views.setTextViewText(R.id.widget_updated, prettyUpdated(snapshot.updated))
+            views.setTextViewText(R.id.widget_updated, Store.prettyUpdated(snapshot.updated))
         }
 
         val refresh = PendingIntent.getBroadcast(
@@ -129,12 +133,6 @@ object WidgetRender {
             )
         }
         return views
-    }
-
-    private fun prettyUpdated(raw: String): String {
-        if (raw.isBlank()) return ""
-        val cleaned = raw.replace("T", " ").replace("+05:30", "").replace("Z", "")
-        return "Updated " + cleaned.take(16)
     }
 }
 

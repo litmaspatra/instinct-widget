@@ -16,6 +16,9 @@ import java.util.concurrent.TimeUnit
 class RefreshWorker(context: Context, params: WorkerParameters) : Worker(context, params) {
 
     override fun doWork(): Result {
+        if (!Store.isPaired(applicationContext)) {
+            Store.ensureRegistration(applicationContext)
+        }
         Store.refresh(applicationContext)
         WidgetRender.updateAll(applicationContext)
         return Result.success()

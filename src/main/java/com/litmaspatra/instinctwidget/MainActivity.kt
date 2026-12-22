@@ -1,22 +1,30 @@
 package com.litmaspatra.instinctwidget
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
 import android.text.style.StrikethroughSpan
+import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import android.widget.Toast
 
-/** A preview of what the widget shows, plus a refresh button. Nothing else. */
+/** Pairing code, a preview of what the widget shows, and a refresh button. */
 class MainActivity : Activity() {
 
     private lateinit var listContainer: LinearLayout
+    private lateinit var pairBox: LinearLayout
+    private lateinit var pairCode: TextView
+    private lateinit var pairHint: TextView
     private lateinit var status: TextView
     private var busy = false
 
@@ -37,11 +45,45 @@ class MainActivity : Activity() {
         root.addView(title)
 
         val subtitle = TextView(this)
-        subtitle.text = "Your lists and reminders, updated from the Instinct chat."
+        subtitle.text = "Your lists and reminders, written from the Instinct chat."
         subtitle.setTextColor(Color.parseColor("#9AA0AA"))
         subtitle.textSize = 13f
         subtitle.setPadding(0, dp(6), 0, dp(16))
         root.addView(subtitle)
+
+        pairBox = LinearLayout(this)
+        pairBox.orientation = LinearLayout.VERTICAL
+        pairBox.setBackgroundColor(Color.parseColor("#161A21"))
+        pairBox.setPadding(dp(14), dp(12), dp(14), dp(14))
+        pairBox.visibility = View.GONE
+
+        val pairHeading = TextView(this)
+        pairHeading.text = "PAIR THIS PHONE"
+        pairHeading.setTextColor(Color.parseColor("#8D96A3"))
+        pairHeading.textSize = 10f
+        pairHeading.letterSpacing = 0.12f
+        pairBox.addView(pairHeading)
+
+        pairCode = TextView(this)
+        pairCode.setTextColor(Color.WHITE)
+        pairCode.textSize = 34f
+        pairCode.typeface = Typeface.MONOSPACE
+        pairCode.letterSpacing = 0.08f
+        pairCode.setPadding(0, dp(6), 0, dp(6))
+        pairBox.addView(pairCode)
+
+        pairHint = TextView(this)
+        pairHint.setTextColor(Color.parseColor("#9AA0AA"))
+        pairHint.textSize = 12f
+        pairBox.addView(pairHint)
+
+        root.addView(
+            pairBox,
+            LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(14) }
+        )
 
         val refresh = Button(this)
         refresh.text = "Refresh now"
@@ -74,12 +116,21 @@ class MainActivity : Activity() {
 
         RefreshWorker.schedule(this)
         render()
-        if (Store.cachedJson(this) == null) refreshNow()
+        // First run: make this phone's identity and ask for a pairing code.
+        Thread {
+            Store.ensureRegistration(applicationContext)
+            Store.refresh(applicationContext)
+            runOnUiThread {
+                render()
+                WidgetRender.updateAll(applicationContext)
+            }
+        }.start()
     }
 
     override fun onResume() {
         super.onResume()
         render()
+        if (Store.isPaired(this)) refreshNow()
     }
 
     private fun refreshNow() {
@@ -87,13 +138,16 @@ class MainActivity : Activity() {
         busy = true
         status.text = "Refreshing..."
         Thread {
+            if (!Store.isPaired(applicationContext)) {
+                Store.ensureRegistration(applicationContext)
+            }
             val ok = Store.refresh(applicationContext)
             runOnUiThread {
                 busy = false
-                status.text = if (ok) {
-                    "Updated from GitHub."
-                } else {
-                    "Could not reach GitHub. Showing the last saved copy."
+                status.text = when {
+                    ok && Store.isPaired(applicationContext) -> "Updated from Instinct."
+                    ok -> "Waiting for the pairing to be completed."
+                    else -> "Could not reach the server. Showing the last saved copy."
                 }
                 render()
                 WidgetRender.updateAll(applicationContext)
@@ -102,18 +156,42 @@ class MainActivity : Activity() {
     }
 
     private fun render() {
+        val paired = Store.isPaired(this)
+        val code = Store.pairingCode(this)
+
+        if (!paired && !code.isNullOrBlank()) {
+            pairBox.visibility = View.VISIBLE
+            pairCode.text = code
+            val minutes = ((Store.pairingCodeExpiresAt(this) - System.currentTimeMillis()) / 60000L)
+                .coerceAtLeast(0L)
+            pairHint.text = if (minutes > 0) {
+                "Send this code to Instinct in the chat. It works for about $minutes more " +
+                    "minutes, then tap Refresh now for a new one. Tap the code to copy it."
+            } else {
+                "This code has expired. Tap Refresh now for a new one."
+            }
+            pairCode.setOnClickListener { copyCode(code) }
+        } else {
+            pairBox.visibility = View.GONE
+        }
+
         listContainer.removeAllViews()
         val snapshot = Store.snapshot(this)
         if (snapshot == null) {
-            listContainer.addView(body("No data saved yet. Tap Refresh now.", "#9AA0AA", 13f))
+            if (paired) {
+                listContainer.addView(body("No data saved yet. Tap Refresh now.", "#9AA0AA", 13f))
+            } else {
+                listContainer.addView(
+                    body("Waiting for the pairing to be completed.", "#9AA0AA", 13f)
+                )
+            }
             listContainer.addView(heading("How this works"))
             listContainer.addView(body(HELP, "#9AA0AA", 13f))
             return
         }
 
         if (snapshot.updated.isNotBlank()) {
-            val shown = snapshot.updated.replace("T", " ").replace("+05:30", "")
-            listContainer.addView(body("Updated " + shown.take(16), "#5D6672", 11f))
+            listContainer.addView(body(Store.prettyUpdated(snapshot.updated), "#5D6672", 11f))
         }
 
         for (list in snapshot.lists) {
@@ -154,6 +232,12 @@ class MainActivity : Activity() {
         listContainer.addView(body(HELP, "#9AA0AA", 13f))
     }
 
+    private fun copyCode(code: String) {
+        val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        clipboard.setPrimaryClip(ClipData.newPlainText("Instinct pairing code", code))
+        Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show()
+    }
+
     private fun heading(text: String): TextView {
         val view = TextView(this)
         view.text = text
@@ -180,8 +264,7 @@ class MainActivity : Activity() {
             "1. Long-press an empty spot on your home screen and pick Widgets.\n" +
                 "2. Find Instinct Widget and drag it onto the screen.\n" +
                 "3. Tap the title to switch lists. Tap the refresh arrow for the latest copy.\n\n" +
-                "The widget reads data/lists.json from github.com/litmaspatra/instinct-widget. " +
-                "To change what it shows, tell Instinct in the chat. The widget picks up the new " +
-                "file within 15 minutes, or right away when you tap refresh."
+                "The widget reads this phone's own list from a private endpoint. " +
+                "To change what it shows, tell Instinct in the chat."
     }
 }

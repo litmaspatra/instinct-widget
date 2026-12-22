@@ -5,6 +5,12 @@ import android.content.SharedPreferences
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.security.SecureRandom
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import java.util.UUID
 
 data class Item(val text: String, val done: Boolean)
 
@@ -15,21 +21,32 @@ data class Reminder(val text: String, val whenText: String)
 data class Snapshot(
     val updated: String,
     val lists: List<TaskList>,
-    val reminders: List<Reminder>
+    val reminders: List<Reminder>,
+    val paired: Boolean
 )
 
 /**
- * Reads data/lists.json from the repository, keeps the last good copy on the device,
- * and parses it. No account, no backend: the file is the whole data layer.
+ * Talks to the private lists endpoint.
+ *
+ * The phone makes its own identity on first run: a random device id and a random device secret,
+ * kept in app-private storage. It registers that identity once and shows a short pairing code;
+ * the code is claimed on the other side, and only then does the phone's data start arriving.
+ * The last good copy is kept on the phone, so the widget draws with no network.
  */
 object Store {
 
-    const val SOURCE_URL =
-        "https://raw.githubusercontent.com/litmaspatra/instinct-widget/main/data/lists.json"
+    const val BASE_URL = "https://instinct-widget.tankanapp.workers.dev"
+    private const val READ_URL = BASE_URL + "/read"
+    private const val REGISTER_URL = BASE_URL + "/register"
 
     private const val PREFS = "instinct_widget"
     private const val KEY_JSON = "json"
     private const val KEY_INDEX = "list_index"
+    private const val KEY_DEVICE_ID = "device_id"
+    private const val KEY_DEVICE_SECRET = "device_secret"
+    private const val KEY_CODE = "pair_code"
+    private const val KEY_CODE_EXPIRES = "pair_code_expires"
+    private const val KEY_PAIRED = "paired"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -49,11 +66,107 @@ object Store {
         return next
     }
 
+    // ---- identity ----------------------------------------------------------
+
+    private fun deviceId(context: Context): String {
+        val stored = prefs(context).getString(KEY_DEVICE_ID, null)
+        if (!stored.isNullOrBlank()) return stored
+        val fresh = UUID.randomUUID().toString()
+        prefs(context).edit().putString(KEY_DEVICE_ID, fresh).apply()
+        return fresh
+    }
+
+    private fun deviceSecret(context: Context): String {
+        val stored = prefs(context).getString(KEY_DEVICE_SECRET, null)
+        if (!stored.isNullOrBlank()) return stored
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        val fresh = bytes.joinToString("") { String.format("%02x", it) }
+        prefs(context).edit().putString(KEY_DEVICE_SECRET, fresh).apply()
+        return fresh
+    }
+
+    fun isPaired(context: Context): Boolean = prefs(context).getBoolean(KEY_PAIRED, false)
+
+    fun pairingCode(context: Context): String? {
+        val code = prefs(context).getString(KEY_CODE, null)
+        if (code.isNullOrBlank()) return null
+        return code
+    }
+
+    fun pairingCodeExpiresAt(context: Context): Long = prefs(context).getLong(KEY_CODE_EXPIRES, 0L)
+
+    private fun saveRegistration(context: Context, code: String, expiresInSeconds: Int, paired: Boolean) {
+        prefs(context).edit()
+            .putString(KEY_CODE, code)
+            .putLong(KEY_CODE_EXPIRES, System.currentTimeMillis() + expiresInSeconds * 1000L)
+            .putBoolean(KEY_PAIRED, paired)
+            .apply()
+    }
+
+    /** Registers this phone (or refreshes its pairing code) and returns the code, or null. */
+    fun register(context: Context): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            val body = JSONObject()
+                .put("deviceId", deviceId(context))
+                .put("secret", deviceSecret(context))
+                .toString()
+            val conn = URL(REGISTER_URL).openConnection() as HttpURLConnection
+            connection = conn
+            conn.requestMethod = "POST"
+            conn.connectTimeout = 10000
+            conn.readTimeout = 10000
+            conn.doOutput = true
+            conn.setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            conn.setRequestProperty("User-Agent", "instinct-widget")
+            conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
+            if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                null
+            } else {
+                val response = conn.inputStream.bufferedReader().use { it.readText() }
+                val json = JSONObject(response)
+                val code = json.optString("code")
+                if (code.isBlank()) {
+                    null
+                } else {
+                    saveRegistration(
+                        context,
+                        code,
+                        json.optInt("expiresIn", 900),
+                        json.optBoolean("paired", false)
+                    )
+                    code
+                }
+            }
+        } catch (e: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    /**
+     * Makes sure the phone has an identity and a live pairing code.
+     * Returns the code to show, or null when the endpoint could not be reached.
+     */
+    fun ensureRegistration(context: Context): String? {
+        val code = pairingCode(context)
+        val expires = pairingCodeExpiresAt(context)
+        if (!code.isNullOrBlank() && System.currentTimeMillis() < expires - 60_000L) return code
+        return register(context)
+    }
+
+    // ---- data --------------------------------------------------------------
+
     /** Fetches a fresh copy and stores it. Returns true only when a new copy was saved. */
     fun refresh(context: Context): Boolean {
         var connection: HttpURLConnection? = null
         return try {
-            val url = URL(SOURCE_URL + "?t=" + System.currentTimeMillis())
+            val url = URL(
+                READ_URL + "?device=" + deviceId(context) + "&key=" + deviceSecret(context) +
+                    "&t=" + System.currentTimeMillis()
+            )
             val conn = url.openConnection() as HttpURLConnection
             connection = conn
             conn.connectTimeout = 10000
@@ -67,8 +180,9 @@ object Store {
                 if (body.isBlank()) {
                     false
                 } else {
-                    parse(body)
+                    val parsed = parse(body)
                     saveJson(context, body)
+                    prefs(context).edit().putBoolean(KEY_PAIRED, parsed.paired).apply()
                     true
                 }
             }
@@ -120,6 +234,23 @@ object Store {
             }
         }
 
-        return Snapshot(root.optString("updated"), lists, reminders)
+        return Snapshot(
+            root.optString("updated"),
+            lists,
+            reminders,
+            root.optBoolean("paired", false)
+        )
+    }
+
+    /** "2026-12-22T04:52:36.206Z" -> "Updated 22 Dec, 10:22 am", in the phone's timezone. */
+    fun prettyUpdated(raw: String): String {
+        if (raw.isBlank()) return ""
+        return try {
+            val local = OffsetDateTime.parse(raw).atZoneSameInstant(ZoneId.systemDefault())
+            val format = DateTimeFormatter.ofPattern("d MMM, h:mm a", Locale.US)
+            "Updated " + format.format(local)
+        } catch (e: Exception) {
+            "Updated " + raw.replace("T", " ").take(16)
+        }
     }
 }
