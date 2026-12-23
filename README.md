@@ -87,6 +87,6 @@ contract does not change either.
 ## Builds
 
 GitHub Actions builds a debug APK on every push to `main` and attaches it to the `v0.3.0`
-release. Each build is signed with a fresh Android debug key, so a new version has to be
-installed over an uninstall: Android refuses to update an app whose signing key changed. A fixed
-signing key kept as a build secret would remove that step.
+release. Builds are signed with a fixed key kept as a GitHub Actions secret (and in the owner's
+vault), so a new version installs over the previous one. Without that secret in a fork, the build
+falls back to the debug key and updates need an uninstall first.
