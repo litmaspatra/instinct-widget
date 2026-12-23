@@ -8,7 +8,7 @@ public data.
 
 ## Add the widget
 
-1. Install the APK from the [latest release](../../releases/latest).
+1. Install the APK Instinct sends you in the chat.
 2. Open **Instinct Widget** once. It shows a pairing code like `ABC-123`.
 3. Send that code to Instinct in the chat. It works for 15 minutes and only once.
 4. Long-press an empty spot on the home screen, tap **Widgets**, find **Instinct Widget**, and
@@ -86,7 +86,9 @@ contract does not change either.
 
 ## Builds
 
-GitHub Actions builds a debug APK on every push to `main` and attaches it to the `v0.3.0`
-release. Builds are signed with a fixed key kept as a GitHub Actions secret (and in the owner's
-vault), so a new version installs over the previous one. Without that secret in a fork, the build
-falls back to the debug key and updates need an uninstall first.
+GitHub Actions builds the APK on every push to `main` and keeps it as a workflow artifact named
+`instinct-widget-apk`. Nothing is published as a release: the app is not final, so builds go
+straight to the phone through the chat. Builds are signed with a fixed key kept as a GitHub
+Actions secret (and in the owner's vault), so a new version installs over the previous one.
+Without that secret in a fork, the build falls back to the debug key and updates need an
+uninstall first.

@@ -21,9 +21,9 @@ full column.
 
 **Install**
 
-1. This build is signed with a fixed key that every later build reuses, so from here on a new
-   version installs over the old one. If you already installed the earlier 0.3.0 (which was
-   signed with a throwaway debug key), uninstall that one time.
+1. Install the APK from the chat. It is signed with a fixed key that every later build reuses,
+   so from here on a new version installs over the old one. If you already installed the earlier
+   0.3.0 (signed with a throwaway debug key), uninstall that one time.
 2. Open the app and send the pairing code it shows to Instinct in the chat.
 3. Long-press the home screen, tap Widgets, find Instinct Widget, drag it on, then drag its
    handle to size it.
