@@ -1,30 +1,31 @@
 package com.litmaspatra.instinctwidget
 
 import android.app.Activity
+import android.app.AlertDialog
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
-import android.text.SpannableString
-import android.text.Spanned
-import android.text.style.StrikethroughSpan
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
+import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
+import java.util.UUID
 
-/** Pairing code, a preview of what the widget shows, and a refresh button. */
+/** Pairing, and the lists themselves: add, rename, delete. The items live on the widget. */
 class MainActivity : Activity() {
 
-    private lateinit var listContainer: LinearLayout
     private lateinit var pairBox: LinearLayout
     private lateinit var pairCode: TextView
     private lateinit var pairHint: TextView
+    private lateinit var listsBox: LinearLayout
+    private lateinit var updatedLine: TextView
     private lateinit var status: TextView
     private var busy = false
 
@@ -93,20 +94,29 @@ class MainActivity : Activity() {
         status = TextView(this)
         status.setTextColor(Color.parseColor("#8A8F98"))
         status.textSize = 12f
-        status.setPadding(0, dp(10), 0, dp(10))
+        status.setPadding(0, dp(10), 0, dp(4))
         root.addView(status)
 
-        listContainer = LinearLayout(this)
-        listContainer.orientation = LinearLayout.VERTICAL
+        updatedLine = TextView(this)
+        updatedLine.setTextColor(Color.parseColor("#5D6672"))
+        updatedLine.textSize = 11f
+        updatedLine.setPadding(0, 0, 0, dp(6))
+        root.addView(updatedLine)
 
         val scroll = ScrollView(this)
-        scroll.addView(
-            listContainer,
-            ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            )
-        )
+        val scrollBody = LinearLayout(this)
+        scrollBody.orientation = LinearLayout.VERTICAL
+
+        listsBox = LinearLayout(this)
+        listsBox.orientation = LinearLayout.VERTICAL
+        scrollBody.addView(listsBox)
+
+        val newList = Button(this)
+        newList.text = "New list"
+        newList.setOnClickListener { askForListName(null) }
+        scrollBody.addView(newList)
+
+        scroll.addView(scrollBody)
         root.addView(
             scroll,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
@@ -116,7 +126,6 @@ class MainActivity : Activity() {
 
         RefreshWorker.schedule(this)
         render()
-        // First run: make this phone's identity and ask for a pairing code.
         Thread {
             Store.ensureRegistration(applicationContext)
             Store.refresh(applicationContext)
@@ -141,6 +150,7 @@ class MainActivity : Activity() {
             if (!Store.isPaired(applicationContext)) {
                 Store.ensureRegistration(applicationContext)
             }
+            if (Store.isPaired(applicationContext)) Store.push(applicationContext)
             val ok = Store.refresh(applicationContext)
             runOnUiThread {
                 busy = false
@@ -180,61 +190,118 @@ class MainActivity : Activity() {
             pairCode.setOnClickListener(null)
         }
 
-        listContainer.removeAllViews()
         val snapshot = Store.snapshot(this)
-        if (snapshot == null) {
-            if (paired) {
-                listContainer.addView(body("No data saved yet. Tap Refresh now.", "#9AA0AA", 13f))
+        updatedLine.text = if (snapshot == null || snapshot.updated.isBlank()) {
+            "Not synced yet"
+        } else {
+            Store.prettyUpdated(snapshot.updated)
+        }
+
+        listsBox.removeAllViews()
+        val lists = snapshot?.lists ?: emptyList()
+        if (lists.isEmpty()) {
+            val empty = TextView(this)
+            empty.text = if (paired) {
+                "No lists yet. Add one below."
             } else {
-                listContainer.addView(
-                    body("Waiting for the pairing to be completed.", "#9AA0AA", 13f)
-                )
+                "Pair this phone first, then add a list."
             }
-            listContainer.addView(heading("How this works"))
-            listContainer.addView(body(HELP, "#9AA0AA", 13f))
-            return
+            empty.setTextColor(Color.parseColor("#6E7783"))
+            empty.textSize = 13f
+            empty.setPadding(0, dp(12), 0, dp(12))
+            listsBox.addView(empty)
         }
-
-        if (snapshot.updated.isNotBlank()) {
-            listContainer.addView(body(Store.prettyUpdated(snapshot.updated), "#5D6672", 11f))
+        for (list in lists) {
+            listsBox.addView(listRow(list))
         }
+    }
 
-        for (list in snapshot.lists) {
-            listContainer.addView(heading(list.name))
-            if (list.items.isEmpty()) {
-                listContainer.addView(body("Empty", "#6E7783", 13f))
-            }
-            for (item in list.items) {
-                val line = body(
-                    "\u2022 " + item.text,
-                    if (item.done) "#6E7783" else "#E7E9EC",
-                    14f
-                )
-                if (item.done) {
-                    val struck = SpannableString(line.text)
-                    struck.setSpan(
-                        StrikethroughSpan(),
-                        0,
-                        struck.length,
-                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-                    )
-                    line.text = struck
+    private fun listRow(list: WList): View {
+        val row = LinearLayout(this)
+        row.orientation = LinearLayout.HORIZONTAL
+        row.gravity = android.view.Gravity.CENTER_VERTICAL
+        row.setPadding(0, dp(10), 0, dp(10))
+
+        val name = TextView(this)
+        name.text = list.name
+        name.setTextColor(Color.WHITE)
+        name.textSize = 16f
+        name.setTypeface(Typeface.DEFAULT_BOLD)
+        row.addView(
+            name,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+
+        val count = TextView(this)
+        count.text = list.items.size.toString()
+        count.setTextColor(Color.parseColor("#6E7783"))
+        count.textSize = 12f
+        count.setPadding(0, 0, dp(12), 0)
+        row.addView(count)
+
+        val rename = Button(this)
+        rename.text = "Rename"
+        rename.setOnClickListener { askForListName(list) }
+        row.addView(rename)
+
+        val delete = Button(this)
+        delete.text = "Delete"
+        delete.isEnabled = listsCount() > 1
+        delete.setOnClickListener { confirmDeleteList(list) }
+        row.addView(delete)
+
+        return row
+    }
+
+    private fun listsCount(): Int = Store.snapshot(this)?.lists?.size ?: 0
+
+    private fun askForListName(existing: WList?) {
+        val input = EditText(this)
+        input.setSingleLine(true)
+        input.setText(existing?.name ?: "")
+        input.setHint("List name")
+        input.setTextColor(Color.parseColor("#E7E9EC"))
+        input.setHintTextColor(Color.parseColor("#6E7783"))
+        input.setPadding(dp(20), dp(8), dp(20), dp(8))
+
+        AlertDialog.Builder(this)
+            .setTitle(if (existing == null) "New list" else "Rename list")
+            .setView(input)
+            .setPositiveButton("Save") { _, _ ->
+                val name = input.text.toString().trim()
+                if (name.isNotEmpty()) {
+                    if (existing == null) {
+                        Store.edit(this, Store.opAddList(UUID.randomUUID().toString(), name))
+                    } else {
+                        Store.edit(this, Store.opRenameList(existing.id, name))
+                    }
+                    afterEdit()
                 }
-                listContainer.addView(line)
             }
-        }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 
-        listContainer.addView(heading("Reminders"))
-        if (snapshot.reminders.isEmpty()) {
-            listContainer.addView(body("Nothing due", "#6E7783", 13f))
-        }
-        for (reminder in snapshot.reminders) {
-            val whenText = if (reminder.whenText.isBlank()) "" else "  \u00B7  " + reminder.whenText
-            listContainer.addView(body("\u2022 " + reminder.text + whenText, "#E7E9EC", 14f))
-        }
+    private fun confirmDeleteList(list: WList) {
+        AlertDialog.Builder(this)
+            .setTitle("Delete " + list.name + "?")
+            .setMessage(
+                if (list.items.isEmpty()) "The list is empty."
+                else "Its " + list.items.size + " items go with it."
+            )
+            .setPositiveButton("Delete") { _, _ ->
+                Store.edit(this, Store.opDeleteList(list.id))
+                afterEdit()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
 
-        listContainer.addView(heading("How this works"))
-        listContainer.addView(body(HELP, "#9AA0AA", 13f))
+    private fun afterEdit() {
+        render()
+        WidgetRender.updateAll(this)
+        val app = applicationContext
+        Thread { Store.push(app) }.start()
     }
 
     private fun copyCode(code: String) {
@@ -243,33 +310,5 @@ class MainActivity : Activity() {
         Toast.makeText(this, "Code copied", Toast.LENGTH_SHORT).show()
     }
 
-    private fun heading(text: String): TextView {
-        val view = TextView(this)
-        view.text = text
-        view.setTextColor(Color.parseColor("#FFFFFF"))
-        view.textSize = 16f
-        view.setTypeface(Typeface.DEFAULT_BOLD)
-        view.setPadding(0, dp(18), 0, dp(6))
-        return view
-    }
-
-    private fun body(text: String, color: String, size: Float): TextView {
-        val view = TextView(this)
-        view.text = text
-        view.setTextColor(Color.parseColor(color))
-        view.textSize = size
-        view.setPadding(0, dp(2), 0, dp(2))
-        return view
-    }
-
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
-
-    companion object {
-        private const val HELP =
-            "1. Long-press an empty spot on your home screen and pick Widgets.\n" +
-                "2. Find Instinct Widget and drag it onto the screen.\n" +
-                "3. Tap the title to switch lists. Tap the refresh arrow for the latest copy.\n\n" +
-                "The widget reads this phone's own list from a private endpoint. " +
-                "To change what it shows, tell Instinct in the chat."
-    }
 }

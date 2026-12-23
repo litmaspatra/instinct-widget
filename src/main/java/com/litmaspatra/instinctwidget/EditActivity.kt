@@ -82,6 +82,18 @@ class EditActivity : Activity() {
         save.setOnClickListener { save() }
         root.addView(save)
 
+        val moveUp = Button(this)
+        moveUp.text = "Move up"
+        moveUp.visibility = if (mode == MODE_EDIT) View.VISIBLE else View.GONE
+        moveUp.setOnClickListener { move(-1) }
+        root.addView(moveUp)
+
+        val moveDown = Button(this)
+        moveDown.text = "Move down"
+        moveDown.visibility = if (mode == MODE_EDIT) View.VISIBLE else View.GONE
+        moveDown.setOnClickListener { move(1) }
+        root.addView(moveDown)
+
         delete = Button(this)
         delete.text = "Delete"
         delete.visibility = if (mode == MODE_ADD) View.GONE else View.VISIBLE
@@ -117,7 +129,24 @@ class EditActivity : Activity() {
         pushInBackground()
     }
 
+    private fun move(delta: Int) {
+        if (mode != MODE_EDIT) {
+            finish()
+            return
+        }
+        Store.edit(this, Store.opMoveItem(listId, itemId, delta))
+        WidgetRender.updateAll(this)
+        finish()
+        pushInBackground()
+    }
+
     private fun remove() {
+        if (mode == MODE_EDIT) {
+            val list = Store.snapshot(this)?.lists?.firstOrNull { it.id == listId }
+            val index = list?.items?.indexOfFirst { it.id == itemId } ?: -1
+            val item = list?.items?.getOrNull(index)
+            if (item != null) Store.rememberUndo(this, listId, item, index)
+        }
         val op = when (mode) {
             MODE_REMINDER -> Store.opDeleteReminder(itemId)
             else -> Store.opDeleteItem(listId, itemId)

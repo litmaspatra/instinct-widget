@@ -1,40 +1,34 @@
-Your lists and reminders on the home screen, now editable from the home screen itself and fed
-from a private endpoint instead of a public file in this repository.
+Your lists and reminders on the home screen, editable from the home screen, and now a proper
+little list app: several lists, reordering, undo, and a widget that resizes from one row to a
+full column.
 
-**What changed in 0.2.0**
+**What changed in 0.3.0**
 
-- **Editable from the widget.** Tap **+** to add a task, tap the circle to strike one off and
-  tap it again to put it back, tap the text to rename or delete it. Tap a reminder to change it.
-- **It scrolls and resizes.** The tasks sit in a scrolling list inside the widget, so a long
-  list is no longer cut off at eight rows. Resize the widget by dragging its handle.
-- The widget reads and writes a private endpoint, not `data/lists.json`. The file and the
-  issue-based updater that wrote it are gone.
-- This phone pairs itself: the app makes its own device id and device secret on first run,
-  shows a short code like `ABC-123`, and starts working once that code is claimed. Nothing
-  secret is built into the APK.
-- The pairing code lasts 15 minutes and works once. Tap **Refresh now** in the app for a new one.
-- Instinct keeps writing to the same list with its own key, and every write carries a revision,
-  so an edit on the phone and a write from the chat cannot silently erase each other.
-- The footer time now shows in the phone's own timezone.
-- An edit you make on the widget shows up straight away, and goes to the endpoint in the
-  background. What Instinct writes reaches the widget on the next refresh: every 15 minutes in
-  the background (Android may stretch that while the phone is idle), or immediately when you tap
-  the refresh arrow or open the app.
-- The last good copy stays on the phone, so it works offline, and an edit made offline is sent
-  when the network comes back.
+- **Resizes properly.** Drag the widget from a single row to a tall column. It adapts: the
+  footer time and the reminders section drop away when there is no room, the text gets smaller,
+  and the list scrolls inside the widget when it has more rows than fit.
+- **Lists are yours to manage.** Open the app: add a list, rename one, delete one. Tapping the
+  title on the widget still switches lists; **⋯** opens the app.
+- **Reorder.** Tapping a row's text opens it with **Move up** and **Move down**.
+- **Undo.** Delete something and the widget shows "Deleted "…" · Undo" at the bottom of the list
+  until the next delete.
+- **Empty states.** An empty list says so and points at **+**; with no lists at all the widget
+  says so and points at the app.
+- **Last updated** is always in the widget footer when there is room for it, in the phone's own
+  timezone.
+- Everything else is unchanged: the same endpoint, the same pairing, the same data, no account
+  and no new permissions.
 
 **Install**
 
-1. Download `instinct-widget-0.2.0-debug.apk` below.
-2. Uninstall 0.1.0 first if you have it. Each build here is signed with a fresh debug key, so
-   Android will refuse to update over the old one. Nothing on the server is lost: pair again in
-   a moment. Later builds will behave the same way until the app gets a fixed signing key.
-3. Open **Instinct Widget** once and send the pairing code it shows to Instinct in the chat.
-4. Long-press an empty spot on the home screen, tap Widgets, find Instinct Widget, drag it on.
+1. Uninstall the previous version first: each build here is signed with a fresh debug key, so
+   Android refuses to update over the old one. Nothing on the endpoint is lost; pair again.
+2. Open the app and send the pairing code it shows to Instinct in the chat.
+3. Long-press the home screen, tap Widgets, find Instinct Widget, drag it on, then drag its
+   handle to size it.
 
 **Good to know**
 
-- Until the code is claimed the widget shows "Open the Instinct Widget app to pair this phone."
+- Edits made on the widget show immediately; what Instinct writes arrives on the next refresh
+  (every 15 minutes, or at once when you tap the refresh arrow or open the app).
 - Built for Android 8.0 and newer (minSdk 26).
-- Uninstalling 0.1.0 loses only what was cached on the phone; the list itself lives on the
-  endpoint.

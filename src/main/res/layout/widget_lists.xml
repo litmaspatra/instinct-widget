@@ -4,7 +4,7 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -28,11 +28,19 @@
             android:id="@+id/widget_next"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:paddingLeft="8dp"
-            android:paddingRight="2dp"
+            android:paddingLeft="6dp"
             android:text=""
             android:textColor="#8D96A3"
-            android:textSize="11sp" />
+            android:textSize="12sp" />
+
+        <TextView
+            android:id="@+id/widget_manage"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:paddingLeft="14dp"
+            android:text="&#8943;"
+            android:textColor="#8D96A3"
+            android:textSize="16sp" />
 
         <TextView
             android:id="@+id/widget_plus"
@@ -49,7 +57,7 @@
         android:id="@+id/widget_list"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="6dp"
+        android:layout_marginTop="4dp"
         android:layout_weight="1"
         android:divider="@null"
         android:dividerHeight="0dp"
@@ -60,15 +68,16 @@
         android:id="@+id/widget_empty"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Nothing here yet. Tap + to add one."
+        android:text="Tap + to add something"
         android:textColor="#7C8794"
         android:textSize="12sp"
         android:visibility="gone" />
 
     <LinearLayout
+        android:id="@+id/widget_footer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -79,7 +88,7 @@
             android:layout_weight="1"
             android:maxLines="1"
             android:text=""
-            android:textColor="#5D6672"
+            android:textColor="#6E7783"
             android:textSize="9sp" />
 
         <TextView
@@ -90,7 +99,7 @@
             android:paddingRight="2dp"
             android:text="&#8635;"
             android:textColor="#8D96A3"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
     </LinearLayout>
 
 </LinearLayout>

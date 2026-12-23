@@ -19,11 +19,15 @@ public data.
 
 - **+** on the widget opens a small box to type a new task.
 - **Tap a row's circle** to strike it off, and tap it again to put it back.
-- **Tap the row's text** to rename it or delete it.
+- **Tap the row's text** to rename it, move it up or down, or delete it.
 - **Tap the title** to switch lists when there is more than one.
+- **⋯** opens the app, where lists are added, renamed and deleted.
 - **Tap the refresh arrow** to fetch the latest copy.
+- **Drag the widget's handle** to resize it. Small sizes drop the footer and the reminders
+  section and use smaller text; the list scrolls inside the widget at any size.
 
 Reminders sit under the tasks, in their own section; tap one to change its text or its time.
+Deleting a task leaves an "Undo" line at the bottom of the widget until the next delete.
 
 ## How the data gets in
 
@@ -82,7 +86,7 @@ contract does not change either.
 
 ## Builds
 
-GitHub Actions builds a debug APK on every push to `main` and attaches it to the `v0.2.0`
+GitHub Actions builds a debug APK on every push to `main` and attaches it to the `v0.3.0`
 release. Each build is signed with a fresh Android debug key, so a new version has to be
 installed over an uninstall: Android refuses to update an app whose signing key changed. A fixed
 signing key kept as a build secret would remove that step.

@@ -88,6 +88,7 @@ object Store {
     private const val KEY_CODE_EXPIRES = "pair_code_expires"
     private const val KEY_PAIRED = "paired"
     private const val KEY_OPS = "pending_ops"
+    private const val KEY_UNDO = "undo"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -254,6 +255,47 @@ object Store {
     fun opDeleteReminder(itemId: String): JSONObject =
         JSONObject().put("type", "deleteReminder").put("itemId", itemId)
 
+    fun opAddItemAt(listId: String, itemId: String, text: String, index: Int): JSONObject =
+        JSONObject().put("type", "add").put("listId", listId).put("itemId", itemId)
+            .put("text", text).put("index", index)
+
+    fun opMoveItem(listId: String, itemId: String, delta: Int): JSONObject =
+        JSONObject().put("type", "move").put("listId", listId).put("itemId", itemId).put("delta", delta)
+
+    fun opAddList(listId: String, name: String): JSONObject =
+        JSONObject().put("type", "addList").put("listId", listId).put("name", name)
+
+    fun opRenameList(listId: String, name: String): JSONObject =
+        JSONObject().put("type", "renameList").put("listId", listId).put("name", name)
+
+    fun opDeleteList(listId: String): JSONObject =
+        JSONObject().put("type", "deleteList").put("listId", listId)
+
+    // ---- undo --------------------------------------------------------------
+
+    fun rememberUndo(context: Context, listId: String, item: WItem, index: Int) {
+        prefs(context).edit()
+            .putString(
+                KEY_UNDO,
+                JSONObject().put("listId", listId).put("id", item.id).put("text", item.text)
+                    .put("done", item.done).put("index", index).toString()
+            )
+            .apply()
+    }
+
+    fun undo(context: Context): JSONObject? {
+        val raw = prefs(context).getString(KEY_UNDO, null) ?: return null
+        return try {
+            JSONObject(raw)
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun clearUndo(context: Context) {
+        prefs(context).edit().remove(KEY_UNDO).apply()
+    }
+
     fun applyOp(snapshot: Snapshot, op: JSONObject): Snapshot {
         val type = op.optString("type")
         val listId = op.optString("listId")
@@ -273,7 +315,13 @@ object Store {
                 if (lists.any { it.id == listId }) {
                     lists = lists.map { list ->
                         if (list.id != listId || list.items.any { it.id == itemId }) list
-                        else list.copy(items = list.items + WItem(itemId, text, false))
+                        else {
+                            val index = op.optInt("index", -1)
+                            val items = list.items.toMutableList()
+                            if (index in 0..items.size) items.add(index, WItem(itemId, text, false))
+                            else items.add(WItem(itemId, text, false))
+                            list.copy(items = items)
+                        }
                     }
                 } else {
                     lists = lists + WList(
@@ -305,6 +353,37 @@ object Store {
                 }
             }
             "deleteReminder" -> reminders = reminders.filterNot { it.id == itemId }
+            "move" -> {
+                val delta = op.optInt("delta", 0)
+                lists = lists.map { list ->
+                    if (list.id != listId) list
+                    else {
+                        val items = list.items.toMutableList()
+                        val from = items.indexOfFirst { it.id == itemId }
+                        val to = from + delta
+                        if (from >= 0 && to in items.indices) {
+                            val moved = items.removeAt(from)
+                            items.add(to, moved)
+                        }
+                        list.copy(items = items)
+                    }
+                }
+            }
+            "addList" -> {
+                val name = op.optString("name").trim()
+                if (name.isNotEmpty() && lists.none { it.id == listId }) {
+                    lists = lists + WList(listId, name, emptyList())
+                }
+            }
+            "renameList" -> {
+                val name = op.optString("name").trim()
+                if (name.isNotEmpty()) {
+                    lists = lists.map { if (it.id == listId) it.copy(name = name) else it }
+                }
+            }
+            "deleteList" -> if (lists.size > 1) {
+                lists = lists.filterNot { it.id == listId }
+            }
         }
 
         return snapshot.copy(lists = lists, reminders = reminders)
